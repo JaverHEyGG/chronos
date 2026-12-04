@@ -11,6 +11,9 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+
 [dependencies]
 chronos-core = { path = "../../../crates/chronos-core" }
 chronos-protocol = { path = "../../../crates/chronos-protocol" }
