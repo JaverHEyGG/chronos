@@ -1,0 +1,1 @@
+﻿// chronos-adapter-sdk
