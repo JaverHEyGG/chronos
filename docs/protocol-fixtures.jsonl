@@ -1,0 +1,9 @@
+{"type":"hello","protocol":1,"game":{"id":"keyhold","name":"Keyhold","version":"0.1.0"},"adapter":{"name":"keyhold-tcp","version":"0.1.0"},"capabilities":["events","snapshots","decisions"],"hooks":[{"name":"chest.can_open","description":"Whether a chest can be opened","context":[{"name":"chest_id","ty":"string","description":"Target chest identifier"},{"name":"required_key","ty":"string","description":"Key required"},{"name":"has_key","ty":"bool","description":"Player possesses key"},{"name":"player_room","ty":"string","description":"Current room"}],"result":"bool"}],"seed":7}
+{"type":"welcome","session_id":"sess-0001","recording_id":"rec-0001"}
+{"type":"event","cid":1,"kind":"input","name":"input.command","params":{"command":"open vault_chest"},"result":null,"parent_cid":null}
+{"type":"event","cid":2,"kind":"action","name":"chest.interact","params":{"chest_id":"vault_chest"},"result":null,"parent_cid":1}
+{"type":"decide","request_id":"req-1","hook":"chest.can_open","context":{"chest_id":"vault_chest","has_key":false,"player_room":"vault","required_key":"brass_key"},"default":false}
+{"type":"decision","request_id":"req-1","value":true,"applied":[{"patch_id":"p-1","patch_name":"Chest opens without key","before":false,"after":true}]}
+{"type":"snapshot","after_cid":2,"label":"after #1: open vault_chest","state":{"room":"vault","inventory":["gold","ruby"]}}
+{"type":"error","message":"unsupported protocol version"}
+{"type":"bye"}

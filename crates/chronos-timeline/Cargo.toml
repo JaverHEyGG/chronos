@@ -3,3 +3,13 @@ name = "chronos-timeline"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+
+[dependencies]
+chronos-protocol = { path = "../chronos-protocol" }
+chronos-storage = { path = "../chronos-storage" }
+rusqlite.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
