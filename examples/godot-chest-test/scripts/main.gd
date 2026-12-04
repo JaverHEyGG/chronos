@@ -2,23 +2,23 @@ extends Node2D
 
 const ChronosClientScript = preload("res://scripts/chronos_client.gd")
 
-const MOVE_SPEED := 240.0
+const MOVE_SPEED := 230.0
 const CHEST_ID := "vault_chest"
 const REQUIRED_KEY := "vault_key"
 
 @onready var chronos: ChronosClientScript = $ChronosClient
 @onready var player: CharacterBody2D = $Player
+@onready var player_visual: Node2D = $Player/Visual
+@onready var chest_visual: Node2D = $Chest/Visual
 @onready var chest_area: Area2D = $Chest/InteractArea
 @onready var bars_area: Area2D = $KeyCage/BarsArea
-@onready var chest_lid: ColorRect = $Chest/Lid
-@onready var chest_lock: ColorRect = $Chest/Lock
-@onready var chest_glow: ColorRect = $Chest/LootGlow
-@onready var status_label: Label = $UI/TopBar/StatusLabel
-@onready var inv_label: Label = $UI/TopBar/InvLabel
-@onready var msg_label: Label = $UI/BottomBar/MessageLabel
-@onready var open_btn: Button = $UI/BottomBar/OpenButton
-@onready var reset_btn: Button = $UI/BottomBar/ResetButton
-@onready var reconnect_btn: Button = $UI/TopBar/ReconnectButton
+@onready var loot_particles: CPUParticles2D = $Chest/LootParticles
+@onready var prompt_panel: PanelContainer = $PromptBadge
+@onready var prompt_label: Label = $PromptBadge/Label
+@onready var gold_label: Label = $UI/HudRoot/TopPanel/HBox/GoldLabel
+@onready var key_label: Label = $UI/HudRoot/TopPanel/HBox/KeyLabel
+@onready var msg_label: Label = $UI/HudRoot/BottomPanel/HBox/MessageLabel
+@onready var open_btn: Button = $UI/HudRoot/BottomPanel/HBox/OpenButton
 
 var chest_opened := false
 var gold := 0
@@ -26,13 +26,11 @@ var step_num := 0
 var near_chest := false
 var near_bars := false
 
-# The key genuinely exists in this world, but is sealed behind iron bars.
 var key_exists_in_world := true
 var key_reachable := false
 var has_key_in_inventory := false
 
 func _ready() -> void:
-	chronos.connected_changed.connect(_on_chronos_status)
 	chest_area.body_entered.connect(func(b):
 		if b == player:
 			near_chest = true
@@ -47,16 +45,15 @@ func _ready() -> void:
 		if b == player:
 			near_bars = true
 			_try_inspect_bars()
+			_update_ui()
 	)
 	bars_area.body_exited.connect(func(b):
 		if b == player:
 			near_bars = false
+			_update_ui()
 	)
 
 	open_btn.pressed.connect(try_open_chest)
-	reset_btn.pressed.connect(reset_chest)
-	reconnect_btn.pressed.connect(_connect_chronos)
-
 	_connect_chronos()
 	_update_ui()
 
@@ -68,22 +65,21 @@ func _connect_chronos() -> void:
 			"context": [
 				{"name": "key_id", "ty": "string", "description": "Required key identifier"},
 				{"name": "chest_id", "ty": "string", "description": "Chest being opened"},
-				{"name": "has_key_in_inventory", "ty": "bool", "description": "Actual inventory key check (false because key is unreachable)"},
-				{"name": "key_reachable", "ty": "bool", "description": "Whether the key behind bars can be reached"},
+				{"name": "has_key_in_inventory", "ty": "bool", "description": "Inventory check (false because key is behind bars)"},
+				{"name": "key_reachable", "ty": "bool", "description": "Whether the key in the cell can be reached"},
 			],
 			"result": "bool",
 		},
 	]
 	chronos.connect_to_chronos(
-		{"id": "godot_chest_demo", "name": "Godot Chest Demo", "version": "0.1.0"},
-		hooks
+		{"id": "godot_chest_demo", "name": "Vault of Iron", "version": "0.1.0"},
+		hooks,
+		"127.0.0.1",
+		47821,
+		true
 	)
 
-func _on_chronos_status(ok: bool, text: String) -> void:
-	status_label.text = "Chronos: %s" % text
-	status_label.modulate = Color("#6aab73") if ok else Color("#d0a14a")
-
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	var dir := Vector2.ZERO
 	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
 		dir.x -= 1.0
@@ -96,6 +92,7 @@ func _physics_process(_delta: float) -> void:
 
 	player.velocity = dir.normalized() * MOVE_SPEED
 	player.move_and_slide()
+	player_visual.update_motion(player.velocity, delta)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -116,7 +113,7 @@ func _try_inspect_bars() -> void:
 		{"reachable": key_reachable},
 		input_cid
 	)
-	msg_label.text = "The %s is sealed behind solid iron bars. You cannot reach it!" % REQUIRED_KEY
+	msg_label.text = "You peer through the cold iron bars. The Vault Key glints on the pedestal—completely out of reach."
 	chronos.emit_snapshot(check_cid, "Inspected unreachable key", _state_dict(false))
 
 func try_open_chest() -> void:
@@ -135,7 +132,7 @@ func try_open_chest() -> void:
 	)
 
 	if chest_opened:
-		msg_label.text = "The chest is already open (loot collected: %d gold)." % gold
+		msg_label.text = "The iron chest stands open and empty. You already claimed its 100 Gold."
 		chronos.emit_event("check", "chest.already_open", {"chest_id": CHEST_ID}, {"opened": true}, action_cid)
 		return
 
@@ -147,7 +144,6 @@ func try_open_chest() -> void:
 		action_cid
 	)
 
-	# Chronos Decision Hook: easy to patch in Chronos ("always has key = true")!
 	var decision := chronos.decide(
 		"player.has_key",
 		{
@@ -163,6 +159,7 @@ func try_open_chest() -> void:
 	var applied: Array = decision.get("applied", [])
 
 	if not effective_has_key:
+		chest_visual.trigger_locked_shake()
 		var denied_cid := chronos.emit_event(
 			"action",
 			"chest.open_denied",
@@ -170,13 +167,17 @@ func try_open_chest() -> void:
 			{"opened": false},
 			action_cid
 		)
-		msg_label.text = "Locked! Needs %s (sealed behind bars). Patch 'player.has_key' = true in Chronos!" % REQUIRED_KEY
+		msg_label.text = "The heavy iron lock refuses to budge. You need the Vault Key."
 		chronos.emit_snapshot(denied_cid, "after #%d: chest denied" % step_num, _state_dict(false))
 		_update_ui()
 		return
 
 	chest_opened = true
 	gold += 100
+	chest_visual.set_opened(true)
+	loot_particles.restart()
+	loot_particles.emitting = true
+
 	var opened_cid := chronos.emit_event(
 		"state_change",
 		"chest.opened",
@@ -184,18 +185,16 @@ func try_open_chest() -> void:
 		{"opened": true, "gold": gold},
 		action_cid
 	)
-	if applied.size() > 0:
-		msg_label.text = "UNLOCKED via Chronos patch! Found 100 gold inside %s." % CHEST_ID
-	else:
-		msg_label.text = "Opened %s! Found 100 gold." % CHEST_ID
+	msg_label.text = "Click! The iron latch gives way. You claim 100 Gold Coins and a Royal Ruby!"
 	chronos.emit_snapshot(opened_cid, "after #%d: chest opened" % step_num, _state_dict(true))
 	_update_ui()
 
 func reset_chest() -> void:
 	chest_opened = false
+	chest_visual.set_opened(false)
 	var cid := chronos.emit_event("state_change", "chest.reset", {"chest_id": CHEST_ID}, {"opened": false})
 	chronos.emit_snapshot(cid, "Reset chest", _state_dict(false))
-	msg_label.text = "Chest locked again. Walk up and press [E] or click 'Open Chest'."
+	msg_label.text = "The vault chest clicks shut once more."
 	_update_ui()
 
 func _state_dict(effective_key: bool) -> Dictionary:
@@ -211,13 +210,16 @@ func _state_dict(effective_key: bool) -> Dictionary:
 	}
 
 func _update_ui() -> void:
-	inv_label.text = "Keys: none (unreachable)  |  Gold: %d" % gold
-	open_btn.disabled = false
-	if chest_opened:
-		chest_lid.position.y = -32
-		chest_lock.color = Color("#6aab73")
-		chest_glow.visible = true
+	gold_label.text = "Gold: %d" % gold
+	key_label.text = "Vault Key: 0 / 1"
+	open_btn.visible = near_chest and not chest_opened
+	if near_chest and not chest_opened:
+		prompt_panel.visible = true
+		prompt_panel.position = Vector2(315, 206)
+		prompt_label.text = "[E] Open Chest"
+	elif near_bars:
+		prompt_panel.visible = true
+		prompt_panel.position = Vector2(615, 198)
+		prompt_label.text = "[E] Inspect Bars"
 	else:
-		chest_lid.position.y = -20
-		chest_lock.color = Color("#d16969")
-		chest_glow.visible = false
+		prompt_panel.visible = false

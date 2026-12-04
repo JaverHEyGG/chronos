@@ -10,8 +10,8 @@ config_version=5
 
 [application]
 
-config/name="Chronos Chest Test"
-config/description="Minimal Godot 4 test scene for Chronos: one chest requiring an unreachable key, easily patched via Chronos."
+config/name="Vault of Iron"
+config/description="A short dungeon chamber where a locked vault chest awaits—and the only key rests behind solid iron bars."
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 

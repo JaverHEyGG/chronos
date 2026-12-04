@@ -1,11 +1,11 @@
-class_name ChronosClient
 extends Node
 
-signal connected_changed(is_connected: bool, status_text: String)
+signal connected_changed(is_connected: bool)
 
 const DEFAULT_HOST := "127.0.0.1"
 const DEFAULT_PORT := 47821
 const PROTOCOL_VERSION := 1
+const RETRY_INTERVAL_SEC := 3.0
 
 var _peer := StreamPeerTCP.new()
 var _handshake_sent := false
@@ -15,6 +15,10 @@ var _next_cid := 1
 var _next_req := 1
 var _game_info: Dictionary = {}
 var _hooks: Array = []
+var _host := DEFAULT_HOST
+var _port := DEFAULT_PORT
+var _retry_timer := 0.0
+var _auto_retry := false
 
 var session_id := ""
 var recording_id := ""
@@ -26,10 +30,17 @@ func connect_to_chronos(
 		game_info: Dictionary,
 		hooks: Array,
 		host: String = DEFAULT_HOST,
-		port: int = DEFAULT_PORT) -> void:
+		port: int = DEFAULT_PORT,
+		auto_retry: bool = true) -> void:
 	disconnect_from_chronos()
 	_game_info = game_info
 	_hooks = hooks
+	_host = host
+	_port = port
+	_auto_retry = auto_retry
+	_start_connect()
+
+func _start_connect() -> void:
 	_handshake_sent = false
 	_welcomed = false
 	_rx_buffer = ""
@@ -37,21 +48,21 @@ func connect_to_chronos(
 	_next_req = 1
 	session_id = ""
 	recording_id = ""
+	_retry_timer = 0.0
 
-	var err := _peer.connect_to_host(host, port)
+	var err := _peer.connect_to_host(_host, _port)
 	if err != OK:
-		connected_changed.emit(false, "Offline (connect failed: %s)" % error_string(err))
-		return
-	connected_changed.emit(false, "Connecting to %s:%d..." % [host, port])
+		connected_changed.emit(false)
 
 func disconnect_from_chronos() -> void:
+	_auto_retry = false
 	if _welcomed and _peer.get_status() == StreamPeerTCP.STATUS_CONNECTED:
 		_send_json({"type": "bye"})
 	_peer.disconnect_from_host()
 	_handshake_sent = false
 	_welcomed = false
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_peer.poll()
 	var st := _peer.get_status()
 
@@ -72,10 +83,13 @@ func _process(_delta: float) -> void:
 		var was_ready := _welcomed
 		_handshake_sent = false
 		_welcomed = false
+		_peer.disconnect_from_host()
 		if was_ready:
-			connected_changed.emit(false, "Disconnected from Chronos")
-		else:
-			connected_changed.emit(false, "Offline (Chronos not running on 127.0.0.1:47821)")
+			connected_changed.emit(false)
+	elif st == StreamPeerTCP.STATUS_NONE and _auto_retry:
+		_retry_timer += delta
+		if _retry_timer >= RETRY_INTERVAL_SEC:
+			_start_connect()
 
 func emit_event(
 		kind: String,
@@ -153,14 +167,12 @@ func _drain_incoming() -> void:
 			var msg_type := str(parsed.get("type", ""))
 			if msg_type == "welcome":
 				_handle_welcome(parsed)
-			elif msg_type == "error":
-				connected_changed.emit(false, "Chronos error: %s" % str(parsed.get("message", "")))
 
 func _handle_welcome(msg: Dictionary) -> void:
 	_welcomed = true
 	session_id = str(msg.get("session_id", ""))
 	recording_id = str(msg.get("recording_id", ""))
-	connected_changed.emit(true, "Connected (rec %s)" % recording_id.left(8))
+	connected_changed.emit(true)
 
 func _read_lines() -> Array[String]:
 	var out: Array[String] = []
