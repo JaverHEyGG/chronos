@@ -1,0 +1,22 @@
+{
+  "id": "open-vault-without-key",
+  "name": "Chest opens without key",
+  "description": "Overrides chest.can_open for vault_chest so it opens even without the brass_key.",
+  "enabled": true,
+  "priority": 10,
+  "target": {
+    "game": "keyhold",
+    "hook": "chest.can_open"
+  },
+  "conditions": [
+    {
+      "path": "chest_id",
+      "op": "eq",
+      "value": "vault_chest"
+    }
+  ],
+  "action": {
+    "type": "override",
+    "value": true
+  }
+}
