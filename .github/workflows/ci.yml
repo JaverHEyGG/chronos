@@ -52,7 +52,7 @@ jobs:
 
       - name: Build example Wasm plugin (Linux)
         if: runner.os == 'Linux'
-        run: ./scripts/build-plugins.sh
+        run: bash scripts/build-plugins.sh
 
       - name: Check formatting
         run: cargo fmt --all --check
@@ -90,7 +90,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - run: ./scripts/build-java-sdk.sh
+      - run: bash scripts/build-java-sdk.sh
 
   csharp-sdk:
     name: C# Adapter SDK

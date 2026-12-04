@@ -44,7 +44,7 @@ jobs:
 
       - name: Build plugins (Linux)
         if: runner.os == 'Linux'
-        run: ./scripts/build-plugins.sh
+        run: bash scripts/build-plugins.sh
 
       - name: Install frontend dependencies
         working-directory: apps/desktop
