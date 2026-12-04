@@ -1,0 +1,215 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/chronos_client.gd" id="2_chronos"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_player"]
+size = Vector2(28, 28)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_chest"]
+size = Vector2(56, 40)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_interact"]
+size = Vector2(110, 96)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_cage_wall"]
+size = Vector2(20, 180)
+
+[node name="Main" type="Node2D"]
+script = ExtResource("1_main")
+
+[node name="ChronosClient" type="Node" parent="."]
+script = ExtResource("2_chronos")
+
+[node name="Floor" type="ColorRect" parent="."]
+offset_right = 960.0
+offset_bottom = 560.0
+color = Color(0.117647, 0.121569, 0.133333, 1)
+
+[node name="RoomBorder" type="ColorRect" parent="."]
+offset_left = 40.0
+offset_top = 60.0
+offset_right = 920.0
+offset_bottom = 490.0
+color = Color(0.168627, 0.176471, 0.192157, 1)
+
+[node name="Chest" type="StaticBody2D" parent="."]
+position = Vector2(360, 275)
+
+[node name="Base" type="ColorRect" parent="Chest"]
+offset_left = -28.0
+offset_top = -12.0
+offset_right = 28.0
+offset_bottom = 20.0
+color = Color(0.454902, 0.305882, 0.180392, 1)
+
+[node name="LootGlow" type="ColorRect" parent="Chest"]
+visible = false
+offset_left = -22.0
+offset_top = -16.0
+offset_right = 22.0
+offset_bottom = -6.0
+color = Color(0.945098, 0.788235, 0.258824, 1)
+
+[node name="Lid" type="ColorRect" parent="Chest"]
+offset_left = -28.0
+offset_top = -20.0
+offset_right = 28.0
+offset_bottom = -4.0
+color = Color(0.580392, 0.4, 0.239216, 1)
+
+[node name="Lock" type="ColorRect" parent="Chest"]
+offset_left = -5.0
+offset_top = -8.0
+offset_right = 5.0
+offset_bottom = 4.0
+color = Color(0.819608, 0.411765, 0.411765, 1)
+
+[node name="ChestLabel" type="Label" parent="Chest"]
+offset_left = -60.0
+offset_top = 26.0
+offset_right = 60.0
+offset_bottom = 48.0
+text = "vault_chest"
+horizontal_alignment = 1
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Chest"]
+shape = SubResource("RectangleShape2D_chest")
+
+[node name="InteractArea" type="Area2D" parent="Chest"]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Chest/InteractArea"]
+shape = SubResource("RectangleShape2D_interact")
+
+[node name="KeyCage" type="StaticBody2D" parent="."]
+position = Vector2(760, 275)
+
+[node name="CageFloor" type="ColorRect" parent="KeyCage"]
+offset_left = -64.0
+offset_top = -90.0
+offset_right = 64.0
+offset_bottom = 90.0
+color = Color(0.105882, 0.113725, 0.12549, 1)
+
+[node name="Bar1" type="ColorRect" parent="KeyCage"]
+offset_left = -64.0
+offset_top = -90.0
+offset_right = -54.0
+offset_bottom = 90.0
+color = Color(0.388235, 0.415686, 0.466667, 1)
+
+[node name="Bar2" type="ColorRect" parent="KeyCage"]
+offset_left = -64.0
+offset_top = -90.0
+offset_right = 64.0
+offset_bottom = -80.0
+color = Color(0.388235, 0.415686, 0.466667, 1)
+
+[node name="Bar3" type="ColorRect" parent="KeyCage"]
+offset_left = -64.0
+offset_top = 80.0
+offset_right = 64.0
+offset_bottom = 90.0
+color = Color(0.388235, 0.415686, 0.466667, 1)
+
+[node name="Bar4" type="ColorRect" parent="KeyCage"]
+offset_left = 54.0
+offset_top = -90.0
+offset_right = 64.0
+offset_bottom = 90.0
+color = Color(0.388235, 0.415686, 0.466667, 1)
+
+[node name="KeyHead" type="ColorRect" parent="KeyCage"]
+offset_left = -18.0
+offset_top = -8.0
+offset_right = -2.0
+offset_bottom = 8.0
+color = Color(0.898039, 0.729412, 0.258824, 1)
+
+[node name="KeyShaft" type="ColorRect" parent="KeyCage"]
+offset_left = -2.0
+offset_top = -3.0
+offset_right = 20.0
+offset_bottom = 3.0
+color = Color(0.898039, 0.729412, 0.258824, 1)
+
+[node name="KeyTooth" type="ColorRect" parent="KeyCage"]
+offset_left = 12.0
+offset_top = 3.0
+offset_right = 18.0
+offset_bottom = 10.0
+color = Color(0.898039, 0.729412, 0.258824, 1)
+
+[node name="CageLabel" type="Label" parent="KeyCage"]
+offset_left = -80.0
+offset_top = 96.0
+offset_right = 80.0
+offset_bottom = 138.0
+text = "vault_key
+(unreachable)"
+horizontal_alignment = 1
+
+[node name="LeftWall" type="CollisionShape2D" parent="KeyCage"]
+position = Vector2(-58, 0)
+shape = SubResource("RectangleShape2D_cage_wall")
+
+[node name="BarsArea" type="Area2D" parent="KeyCage"]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="KeyCage/BarsArea"]
+position = Vector2(-78, 0)
+shape = SubResource("RectangleShape2D_interact")
+
+[node name="Player" type="CharacterBody2D" parent="."]
+position = Vector2(180, 275)
+
+[node name="Body" type="ColorRect" parent="Player"]
+offset_left = -14.0
+offset_top = -14.0
+offset_right = 14.0
+offset_bottom = 14.0
+color = Color(0.309804, 0.560784, 0.839216, 1)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Player"]
+shape = SubResource("RectangleShape2D_player")
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="TopBar" type="HBoxContainer" parent="UI"]
+offset_left = 16.0
+offset_top = 12.0
+offset_right = 944.0
+offset_bottom = 44.0
+theme_override_constants/separation = 16
+
+[node name="StatusLabel" type="Label" parent="UI/TopBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Chronos: Connecting..."
+
+[node name="InvLabel" type="Label" parent="UI/TopBar"]
+layout_mode = 2
+text = "Keys: none (unreachable) | Gold: 0"
+
+[node name="ReconnectButton" type="Button" parent="UI/TopBar"]
+layout_mode = 2
+text = "Reconnect"
+
+[node name="BottomBar" type="HBoxContainer" parent="UI"]
+offset_left = 16.0
+offset_top = 508.0
+offset_right = 944.0
+offset_bottom = 546.0
+theme_override_constants/separation = 12
+
+[node name="MessageLabel" type="Label" parent="UI/BottomBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Walk to vault_chest [WASD] and press [E] or click Open Chest."
+
+[node name="OpenButton" type="Button" parent="UI/BottomBar"]
+layout_mode = 2
+text = "Open Chest [E]"
+
+[node name="ResetButton" type="Button" parent="UI/BottomBar"]
+layout_mode = 2
+text = "Reset Chest [R]"

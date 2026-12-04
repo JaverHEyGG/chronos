@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use chrono::Utc;
 use chronos_protocol::{
-    AnnotationSeverity, Event, EventKind, PatchApplicationRecord, PatchRule, Recording,
+    AnnotationSeverity, Event, EventKind, HookSpec, PatchApplicationRecord, PatchRule, Recording,
     RecordingBundle, RecordingId, RecordingStatus, Snapshot, StoredAnnotation,
 };
 use rusqlite::{Connection, OptionalExtension, Row, params};
@@ -512,6 +512,41 @@ impl Storage {
             let mut out = Vec::new();
             for row in rows {
                 out.push(row?);
+            }
+            Ok(out)
+        })
+    }
+
+    pub fn save_hooks(&self, game_id: &str, hooks: &[HookSpec]) -> Result<()> {
+        self.with_conn_mut(|conn| {
+            let tx = conn.transaction()?;
+            {
+                let mut stmt = tx.prepare_cached(
+                    "INSERT INTO hooks (game_id, name, json) VALUES (?1, ?2, ?3)
+                     ON CONFLICT(game_id, name) DO UPDATE SET json = excluded.json",
+                )?;
+                for h in hooks {
+                    let mut normalized = h.clone();
+                    if normalized.game_id.is_none() {
+                        normalized.game_id = Some(game_id.to_string());
+                    }
+                    let json = serde_json::to_string(&normalized)?;
+                    stmt.execute(params![game_id, normalized.name, json])?;
+                }
+            }
+            tx.commit()?;
+            Ok(())
+        })
+    }
+
+    pub fn list_hooks(&self) -> Result<Vec<HookSpec>> {
+        self.with_conn(|conn| {
+            let mut stmt = conn.prepare("SELECT json FROM hooks ORDER BY game_id ASC, name ASC")?;
+            let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
+            let mut out = Vec::new();
+            for row in rows {
+                let raw = row?;
+                out.push(serde_json::from_str(&raw)?);
             }
             Ok(out)
         })

@@ -1,7 +1,7 @@
 use rusqlite::Connection;
 use thiserror::Error;
 
-pub const CURRENT_SCHEMA_VERSION: u32 = 1;
+pub const CURRENT_SCHEMA_VERSION: u32 = 2;
 
 #[derive(Debug, Error)]
 pub enum StorageError {
@@ -101,6 +101,21 @@ pub fn migrate(conn: &Connection) -> Result<()> {
             CREATE INDEX IF NOT EXISTS idx_annotations_rec ON annotations(recording_id, seq);
 
             INSERT OR REPLACE INTO schema_version(version) VALUES (1);
+            "#,
+        )?;
+    }
+
+    if current.unwrap_or(0) < 2 {
+        conn.execute_batch(
+            r#"
+            CREATE TABLE IF NOT EXISTS hooks (
+                game_id TEXT NOT NULL,
+                name TEXT NOT NULL,
+                json TEXT NOT NULL,
+                PRIMARY KEY (game_id, name)
+            );
+
+            INSERT OR REPLACE INTO schema_version(version) VALUES (2);
             "#,
         )?;
     }

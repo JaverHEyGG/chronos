@@ -129,6 +129,12 @@ impl Engine {
         let patch_engine = PatchEngine::new(existing_patches);
         let hook_registry = HookRegistry::new();
         hook_registry.register_for_game(keyhold::GAME_ID, KeyholdGame::hooks());
+        for hook in storage.list_hooks()? {
+            let game = hook.game_id.clone().unwrap_or_default();
+            if !game.is_empty() {
+                hook_registry.register_for_game(&game, vec![hook]);
+            }
+        }
 
         let (live_tx, _) = broadcast::channel(512);
         let (replay_tx, _) = broadcast::channel(128);
@@ -473,8 +479,29 @@ impl Engine {
     pub fn import_patches(&self, json_str: &str) -> Result<Vec<PatchRule>> {
         let rules = parse_patch_file(json_str)?;
         let mut saved = Vec::with_capacity(rules.len());
-        for rule in rules {
-            saved.push(self.save_patch(rule)?);
+        for mut rule in rules {
+            if rule.id.trim().is_empty() {
+                rule.id = uuid::Uuid::new_v4().to_string();
+            }
+            if self
+                .hook_registry
+                .get(&rule.target.game, &rule.target.hook)
+                .is_some()
+            {
+                saved.push(self.save_patch(rule)?);
+            } else {
+                if rule.name.trim().is_empty()
+                    || rule.target.game.trim().is_empty()
+                    || rule.target.hook.trim().is_empty()
+                {
+                    return Err(EngineError::Validation(
+                        "patch name, target game, and target hook cannot be empty".into(),
+                    ));
+                }
+                self.storage.save_patch(&rule)?;
+                self.patch_engine.upsert_rule(rule.clone());
+                saved.push(rule);
+            }
         }
         Ok(saved)
     }

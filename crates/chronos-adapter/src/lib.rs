@@ -255,7 +255,8 @@ async fn handle_connection(
     };
 
     if !hooks.is_empty() {
-        ctx.hook_registry.register_for_game(&game.id, hooks);
+        ctx.hook_registry.register_for_game(&game.id, hooks.clone());
+        let _ = ctx.storage.save_hooks(&game.id, &hooks);
     }
 
     let session_id = uuid::Uuid::new_v4().to_string();

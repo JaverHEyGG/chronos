@@ -1,0 +1,22 @@
+{
+  "id": "godot-always-has-key",
+  "name": "Godot: Player always has vault_key",
+  "description": "Overrides player.has_key so vault_chest opens even though the key is unreachable behind bars.",
+  "enabled": true,
+  "priority": 10,
+  "target": {
+    "game": "godot_chest_demo",
+    "hook": "player.has_key"
+  },
+  "conditions": [
+    {
+      "path": "chest_id",
+      "op": "eq",
+      "value": "vault_chest"
+    }
+  ],
+  "action": {
+    "type": "override",
+    "value": true
+  }
+}

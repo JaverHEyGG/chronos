@@ -41,3 +41,6 @@ sdk/java/build/
 *.log
 .DS_Store
 Thumbs.db
+
+# Godot cache
+examples/godot-chest-test/.godot/
