@@ -1,0 +1,5 @@
+look
+go hall
+go vault
+open vault_chest
+inventory
