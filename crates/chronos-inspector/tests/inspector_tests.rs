@@ -64,8 +64,18 @@ fn builds_layered_graph_with_causal_and_sequence_edges() {
     assert_eq!(graph.nodes[3].depth, 2);
     assert_eq!(graph.nodes[3].lane, 1);
 
-    assert!(graph.edges.iter().any(|e| e.from == 1 && e.to == 2 && e.kind == EdgeKind::Causal));
-    assert!(graph.edges.iter().any(|e| e.from == 3 && e.to == 4 && e.kind == EdgeKind::Sequence));
+    assert!(
+        graph
+            .edges
+            .iter()
+            .any(|e| e.from == 1 && e.to == 2 && e.kind == EdgeKind::Causal)
+    );
+    assert!(
+        graph
+            .edges
+            .iter()
+            .any(|e| e.from == 3 && e.to == 4 && e.kind == EdgeKind::Sequence)
+    );
 }
 
 #[test]
@@ -83,8 +93,24 @@ fn diffs_nested_json_states() {
     });
 
     let changes = diff(&a, &b);
-    assert!(changes.iter().any(|c| c.path == "room" && c.kind == DiffKind::Changed));
-    assert!(changes.iter().any(|c| c.path == "inventory[1]" && c.kind == DiffKind::Added));
-    assert!(changes.iter().any(|c| c.path == "chests.vault_chest.opened" && c.kind == DiffKind::Changed));
-    assert!(changes.iter().any(|c| c.path == "score" && c.kind == DiffKind::Added));
+    assert!(
+        changes
+            .iter()
+            .any(|c| c.path == "room" && c.kind == DiffKind::Changed)
+    );
+    assert!(
+        changes
+            .iter()
+            .any(|c| c.path == "inventory[1]" && c.kind == DiffKind::Added)
+    );
+    assert!(
+        changes
+            .iter()
+            .any(|c| c.path == "chests.vault_chest.opened" && c.kind == DiffKind::Changed)
+    );
+    assert!(
+        changes
+            .iter()
+            .any(|c| c.path == "score" && c.kind == DiffKind::Added)
+    );
 }

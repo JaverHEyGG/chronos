@@ -13,7 +13,11 @@ fn requires_key_by_default_and_is_deterministic() {
         assert_eq!(o1.message, o2.message);
         assert_eq!(o1.state, o2.state);
     }
-    assert!(!g1.state()["chests"]["vault_chest"]["opened"].as_bool().unwrap());
+    assert!(
+        !g1.state()["chests"]["vault_chest"]["opened"]
+            .as_bool()
+            .unwrap()
+    );
 
     // Now pick up the brass_key and open
     g1.step("go hall", &mut n1);
@@ -21,7 +25,11 @@ fn requires_key_by_default_and_is_deterministic() {
     g1.step("go vault", &mut n1);
     let out = g1.step("open vault_chest", &mut n1);
     assert!(out.message.contains("Opened vault_chest"));
-    assert!(out.state["chests"]["vault_chest"]["opened"].as_bool().unwrap());
+    assert!(
+        out.state["chests"]["vault_chest"]["opened"]
+            .as_bool()
+            .unwrap()
+    );
 }
 
 #[test]

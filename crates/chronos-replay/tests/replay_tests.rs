@@ -63,7 +63,10 @@ async fn playback_pacing_pause_step_and_seek() {
 
     let st = manager.step().await.unwrap();
     assert_eq!(st.cursor, 1);
-    assert_eq!(st.current_event.as_ref().map(|e| e.name.as_str()), Some("a"));
+    assert_eq!(
+        st.current_event.as_ref().map(|e| e.name.as_str()),
+        Some("a")
+    );
 
     manager.resume().await.unwrap();
     tokio::time::advance(std::time::Duration::from_millis(50)).await;
@@ -108,7 +111,12 @@ async fn divergence_detects_first_mismatch() {
     }
     let rec = handle.finish().await.unwrap();
 
-    let manager = ReplayManager::new(storage.clone(), PatchEngine::new(vec![]), live_tx, replay_tx);
+    let manager = ReplayManager::new(
+        storage.clone(),
+        PatchEngine::new(vec![]),
+        live_tx,
+        replay_tx,
+    );
     let (replay_id, div) = manager
         .reexecute_immediate(&rec.id, PatchSetOption::Original)
         .await

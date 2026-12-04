@@ -1,14 +1,18 @@
-﻿use std::io::Read;
+use std::io::Read;
 use std::path::PathBuf;
 
 use anyhow::Result;
-use clap::{Parser, Subcommand, ValueEnum};
 use chronos_core::{DEFAULT_ADAPTER_ADDR, Engine, EngineConfig};
 use chronos_replay::PatchSetOption;
 use chronos_timeline::EventFilter;
+use clap::{Parser, Subcommand, ValueEnum};
 
 #[derive(Parser)]
-#[command(name = "chronos", version, about = "Chronos single-player game behavior inspector CLI")]
+#[command(
+    name = "chronos",
+    version,
+    about = "Chronos single-player game behavior inspector CLI"
+)]
 struct Cli {
     /// Path to SQLite database
     #[arg(long, global = true, default_value = "chronos.db")]
@@ -53,6 +57,20 @@ enum Commands {
         #[command(subcommand)]
         action: PatchCommands,
     },
+    /// Inspect and run WebAssembly plugins
+    Plugins {
+        #[command(subcommand)]
+        action: PluginCommands,
+    },
+}
+
+#[derive(Subcommand)]
+enum PluginCommands {
+    List,
+    Run {
+        plugin_id: String,
+        recording_id: String,
+    },
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -63,14 +81,20 @@ enum PatchSetArg {
 
 #[derive(Subcommand)]
 enum PatchCommands {
-    Import { file: PathBuf },
+    Import {
+        file: PathBuf,
+    },
     Export {
         #[arg(long)]
         out: Option<PathBuf>,
     },
     List,
-    Enable { id: String },
-    Disable { id: String },
+    Enable {
+        id: String,
+    },
+    Disable {
+        id: String,
+    },
 }
 
 #[tokio::main]
@@ -86,10 +110,16 @@ async fn main() -> Result<()> {
         _ => String::new(),
     };
 
+    let mut plugin_paths = Vec::new();
+    let local_dist = PathBuf::from("plugins/dist");
+    if local_dist.is_dir() {
+        plugin_paths.push(local_dist);
+    }
+
     let engine = Engine::start(EngineConfig {
         db_path: Some(cli.db.clone()),
         adapter_addr,
-        plugin_paths: Vec::new(),
+        plugin_paths,
     })
     .await?;
 
@@ -115,7 +145,10 @@ async fn main() -> Result<()> {
             if recs.is_empty() {
                 println!("No recordings found.");
             } else {
-                println!("{:<38} {:<10} {:<8} {:<24} {}", "ID", "STATUS", "EVENTS", "GAME", "NAME");
+                println!(
+                    "{:<38} {:<10} {:<8} {:<24} NAME",
+                    "ID", "STATUS", "EVENTS", "GAME"
+                );
                 for r in recs {
                     println!(
                         "{:<38} {:<10} {:<8} {:<24} {}",
@@ -139,7 +172,10 @@ async fn main() -> Result<()> {
                     ..Default::default()
                 },
             )?;
-            println!("{:<5} {:<10} {:<14} {:<22} {}", "SEQ", "TIME(ms)", "KIND", "EVENT", "RESULT");
+            println!(
+                "{:<5} {:<10} {:<14} {:<22} RESULT",
+                "SEQ", "TIME(ms)", "KIND", "EVENT"
+            );
             for ev in page.events {
                 let res = ev
                     .result
@@ -240,6 +276,50 @@ async fn main() -> Result<()> {
             PatchCommands::Disable { id } => {
                 let p = engine.set_patch_enabled(&id, false)?;
                 println!("Disabled patch {} ({})", p.id, p.name);
+            }
+        },
+        Commands::Plugins { action } => match action {
+            PluginCommands::List => {
+                let plugins = engine.list_plugins().await;
+                if plugins.is_empty() {
+                    println!("No plugins discovered.");
+                } else {
+                    for p in plugins {
+                        let status = if p.valid {
+                            "valid".to_string()
+                        } else {
+                            format!("invalid: {}", p.error.unwrap_or_default())
+                        };
+                        println!(
+                            "{} v{} [{}] ({})",
+                            p.id,
+                            p.version,
+                            status,
+                            p.source_dir.display()
+                        );
+                    }
+                }
+            }
+            PluginCommands::Run {
+                plugin_id,
+                recording_id,
+            } => {
+                let report = engine.run_plugin(&plugin_id, &recording_id).await?;
+                if !report.ok {
+                    anyhow::bail!(
+                        "plugin '{}' failed: {}",
+                        plugin_id,
+                        report.error.unwrap_or_default()
+                    );
+                }
+                println!(
+                    "Plugin '{}' produced {} annotations:",
+                    plugin_id,
+                    report.annotations.len()
+                );
+                for a in report.annotations {
+                    println!("  seq={} [{}] {}", a.seq, a.severity.as_str(), a.message);
+                }
             }
         },
     }

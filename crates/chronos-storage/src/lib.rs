@@ -1,4 +1,4 @@
-﻿pub mod schema;
+pub mod schema;
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -398,11 +398,9 @@ impl Storage {
     pub fn get_patch(&self, id: &str) -> Result<PatchRule> {
         self.with_conn(|conn| {
             let json: Option<String> = conn
-                .query_row(
-                    "SELECT json FROM patches WHERE id = ?1",
-                    params![id],
-                    |r| r.get(0),
-                )
+                .query_row("SELECT json FROM patches WHERE id = ?1", params![id], |r| {
+                    r.get(0)
+                })
                 .optional()?;
             let raw = json.ok_or_else(|| StorageError::NotFound(format!("patch {id}")))?;
             Ok(serde_json::from_str(&raw)?)

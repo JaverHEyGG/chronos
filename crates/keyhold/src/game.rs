@@ -94,7 +94,8 @@ impl Game {
             HookSpec {
                 game_id: Some(GAME_ID.into()),
                 name: "chest.can_open".into(),
-                description: "Determines whether a locked chest can be opened by the player.".into(),
+                description: "Determines whether a locked chest can be opened by the player."
+                    .into(),
                 context: vec![
                     FieldSpec {
                         name: "chest_id".into(),
@@ -164,7 +165,11 @@ impl Game {
             },
         );
 
-        let initial_rng = if seed == 0 { 0x9E37_79B9_7F4A_7C15 } else { seed };
+        let initial_rng = if seed == 0 {
+            0x9E37_79B9_7F4A_7C15
+        } else {
+            seed
+        };
         Self {
             seed,
             rng_state: initial_rng,
@@ -267,7 +272,11 @@ impl Game {
                 source: Some(GAME_ID.into()),
             });
             let state = self.state();
-            instr.snapshot(log_ref, &format!("after #{step_num}: (empty)"), state.clone());
+            instr.snapshot(
+                log_ref,
+                &format!("after #{step_num}: (empty)"),
+                state.clone(),
+            );
             return StepOutcome {
                 message: "Enter a command (look, go <room>, take <item>, drop <item>, open <chest>, inventory)."
                     .into(),
@@ -296,7 +305,9 @@ impl Game {
             let state = self.state();
             instr.snapshot(ev_ref, &format!("after #{step_num}: {cmd}"), state.clone());
             return StepOutcome {
-                message: format!("Unknown command '{cmd}'. Try: look, go <room>, take <item>, drop <item>, open <chest>, inventory."),
+                message: format!(
+                    "Unknown command '{cmd}'. Try: look, go <room>, take <item>, drop <item>, open <chest>, inventory."
+                ),
                 state,
             };
         }
@@ -394,7 +405,11 @@ impl Game {
                         interaction: Some(input_ref),
                         source: Some(GAME_ID.into()),
                     });
-                    format!("Cannot go to '{arg}' from {}. Exits: {}", self.room, exits.join(", "))
+                    format!(
+                        "Cannot go to '{arg}' from {}. Exits: {}",
+                        self.room,
+                        exits.join(", ")
+                    )
                 }
             }
             "take" => {
@@ -612,9 +627,7 @@ impl Game {
                 interaction: Some(input_ref),
                 source: Some(GAME_ID.into()),
             });
-            return format!(
-                "The vault_chest is locked. Requires {required_key}."
-            );
+            return format!("The vault_chest is locked. Requires {required_key}.");
         }
 
         self.chests.get_mut("vault_chest").unwrap().opened = true;
@@ -654,12 +667,7 @@ impl Game {
         ruby_ctx.insert("item".into(), json!("ruby"));
         ruby_ctx.insert("base_quantity".into(), json!(1));
         let ruby_qty = instr
-            .decide(
-                Some(opened_ref),
-                "chest.loot_quantity",
-                ruby_ctx,
-                json!(1),
-            )
+            .decide(Some(opened_ref), "chest.loot_quantity", ruby_ctx, json!(1))
             .as_i64()
             .unwrap_or(1)
             .max(0) as u64;

@@ -1,4 +1,6 @@
-use chronos_patch::{HookRegistry, PatchEngine, export_patches_json, parse_patch_file, validate_patch};
+use chronos_patch::{
+    HookRegistry, PatchEngine, export_patches_json, parse_patch_file, validate_patch,
+};
 use chronos_protocol::{
     ConditionOp, FieldSpec, HookSpec, PatchAction, PatchCondition, PatchRule, PatchTarget,
     ValueType,
@@ -152,7 +154,7 @@ fn import_export_single_and_array() {
             value: Value::Bool(true),
         },
     };
-    let s = export_patches_json(&[rule.clone()]).unwrap();
+    let s = export_patches_json(std::slice::from_ref(&rule)).unwrap();
     let parsed = parse_patch_file(&s).unwrap();
     assert_eq!(parsed, vec![rule.clone()]);
 

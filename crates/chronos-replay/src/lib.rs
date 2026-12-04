@@ -111,13 +111,8 @@ pub trait Replayable: Send {
 
 impl Replayable for KeyholdGame {
     fn step(&mut self, input: &str, instr: &mut dyn Instrumentation) {
-        Game_step_adapter(self, input, instr);
+        let _ = KeyholdGame::step(self, input, instr);
     }
-}
-
-#[allow(non_snake_case)]
-fn Game_step_adapter(game: &mut KeyholdGame, input: &str, instr: &mut dyn Instrumentation) {
-    let _ = game.step(input, instr);
 }
 
 pub type GameFactory = Arc<dyn Fn(u64) -> Box<dyn Replayable> + Send + Sync>;

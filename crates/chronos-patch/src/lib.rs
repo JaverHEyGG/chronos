@@ -1,4 +1,4 @@
-﻿use std::collections::HashMap;
+use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 
 use chronos_protocol::{
@@ -40,9 +40,7 @@ impl HookRegistry {
 
     pub fn get(&self, game_id: &str, hook: &str) -> Option<HookSpec> {
         let guard = self.hooks.read().expect("hook registry lock");
-        guard
-            .get(&(game_id.to_string(), hook.to_string()))
-            .cloned()
+        guard.get(&(game_id.to_string(), hook.to_string())).cloned()
     }
 
     pub fn list(&self) -> Vec<HookSpec> {
@@ -243,8 +241,15 @@ fn values_equal(a: &Value, b: &Value) -> bool {
     false
 }
 
-fn compare_num(actual: Option<&Value>, expected: Option<&Value>, cmp: fn(f64, f64) -> bool) -> bool {
-    match (actual.and_then(|v| v.as_f64()), expected.and_then(|v| v.as_f64())) {
+fn compare_num(
+    actual: Option<&Value>,
+    expected: Option<&Value>,
+    cmp: fn(f64, f64) -> bool,
+) -> bool {
+    match (
+        actual.and_then(|v| v.as_f64()),
+        expected.and_then(|v| v.as_f64()),
+    ) {
         (Some(a), Some(b)) => cmp(a, b),
         _ => false,
     }
@@ -306,7 +311,10 @@ pub fn validate_patch(rule: &PatchRule, registry: &HookRegistry) -> Vec<String> 
         (PatchAction::Override { value }, ValueType::String) if !value.is_string() => {
             errors.push("override action value must be a string for this hook".into());
         }
-        (PatchAction::Add { .. } | PatchAction::Multiply { .. }, ValueType::Bool | ValueType::String) => {
+        (
+            PatchAction::Add { .. } | PatchAction::Multiply { .. },
+            ValueType::Bool | ValueType::String,
+        ) => {
             errors.push("add/multiply actions require a numeric hook result type".into());
         }
         _ => {}

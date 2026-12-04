@@ -5,7 +5,10 @@ use clap::Parser;
 use keyhold::{Game, Instrumentation, NullInstrumentation, RemoteInstrumentation};
 
 #[derive(Parser)]
-#[command(name = "keyhold", about = "Keyhold deterministic demo game for Chronos")]
+#[command(
+    name = "keyhold",
+    about = "Keyhold deterministic demo game for Chronos"
+)]
 struct Args {
     /// Chronos adapter server address
     #[arg(long, default_value = "127.0.0.1:47821")]

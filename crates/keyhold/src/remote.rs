@@ -19,11 +19,7 @@ impl RemoteInstrumentation {
                     name: "keyhold-tcp".into(),
                     version: env!("CARGO_PKG_VERSION").into(),
                 },
-                capabilities: vec![
-                    "events".into(),
-                    "snapshots".into(),
-                    "decisions".into(),
-                ],
+                capabilities: vec!["events".into(), "snapshots".into(), "decisions".into()],
                 hooks: Game::hooks(),
                 seed: Some(seed),
             },

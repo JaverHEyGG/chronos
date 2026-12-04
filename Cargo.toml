@@ -43,3 +43,9 @@ hex = "0.4"
 clap = { version = "4", features = ["derive"] }
 regex = "1"
 tempfile = "3"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

@@ -1,4 +1,4 @@
-﻿use std::collections::HashMap;
+use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -159,7 +159,10 @@ async fn read_line_limited<R: AsyncBufReadExt + Unpin>(
     }
 }
 
-async fn send_msg<W: AsyncWriteExt + Unpin>(writer: &mut W, msg: &ServerMessage) -> std::io::Result<()> {
+async fn send_msg<W: AsyncWriteExt + Unpin>(
+    writer: &mut W,
+    msg: &ServerMessage,
+) -> std::io::Result<()> {
     let mut line = serde_json::to_string(msg)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
     line.push('\n');
@@ -178,18 +181,31 @@ async fn handle_connection(
     let mut buf = Vec::with_capacity(4096);
 
     // Expect Hello first
-    let first_line = match tokio::time::timeout(READ_TIMEOUT, read_line_limited(&mut reader, &mut buf)).await {
-        Ok(Ok(Some(line))) => line,
-        Ok(Ok(None)) => return Ok(()),
-        Ok(Err(e)) => {
-            let _ = send_msg(&mut write_half, &ServerMessage::Error { message: e.to_string() }).await;
-            return Err(e);
-        }
-        Err(_) => {
-            let _ = send_msg(&mut write_half, &ServerMessage::Error { message: "read timeout".into() }).await;
-            return Ok(());
-        }
-    };
+    let first_line =
+        match tokio::time::timeout(READ_TIMEOUT, read_line_limited(&mut reader, &mut buf)).await {
+            Ok(Ok(Some(line))) => line,
+            Ok(Ok(None)) => return Ok(()),
+            Ok(Err(e)) => {
+                let _ = send_msg(
+                    &mut write_half,
+                    &ServerMessage::Error {
+                        message: e.to_string(),
+                    },
+                )
+                .await;
+                return Err(e);
+            }
+            Err(_) => {
+                let _ = send_msg(
+                    &mut write_half,
+                    &ServerMessage::Error {
+                        message: "read timeout".into(),
+                    },
+                )
+                .await;
+                return Ok(());
+            }
+        };
 
     let hello_msg: ClientMessage = match serde_json::from_str(&first_line) {
         Ok(m) => m,
@@ -257,7 +273,7 @@ async fn handle_connection(
         },
         ctx.live_tx.clone(),
     )
-    .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
+    .map_err(|e| std::io::Error::other(e.to_string()))?;
 
     let recording_id = handle.recording_id().to_string();
     send_msg(
@@ -274,14 +290,31 @@ async fn handle_connection(
     let mut clean_bye = false;
 
     loop {
-        let line_opt = match tokio::time::timeout(READ_TIMEOUT, read_line_limited(&mut reader, &mut buf)).await {
+        let line_opt = match tokio::time::timeout(
+            READ_TIMEOUT,
+            read_line_limited(&mut reader, &mut buf),
+        )
+        .await
+        {
             Ok(Ok(opt)) => opt,
             Ok(Err(e)) => {
-                let _ = send_msg(&mut write_half, &ServerMessage::Error { message: e.to_string() }).await;
+                let _ = send_msg(
+                    &mut write_half,
+                    &ServerMessage::Error {
+                        message: e.to_string(),
+                    },
+                )
+                .await;
                 break;
             }
             Err(_) => {
-                let _ = send_msg(&mut write_half, &ServerMessage::Error { message: "read timeout".into() }).await;
+                let _ = send_msg(
+                    &mut write_half,
+                    &ServerMessage::Error {
+                        message: "read timeout".into(),
+                    },
+                )
+                .await;
                 break;
             }
         };
@@ -343,7 +376,7 @@ async fn handle_connection(
                         source: Some(game.id.clone()),
                     })
                     .await
-                    .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
+                    .map_err(|e| std::io::Error::other(e.to_string()))?;
                 cid_to_seq.insert(cid, ev.seq);
                 last_seq = Some(ev.seq);
             }
@@ -365,9 +398,9 @@ async fn handle_connection(
                 context,
                 default,
             } => {
-                let decision = ctx
-                    .patch_engine
-                    .evaluate(&game.id, &hook, &context, default.clone());
+                let decision =
+                    ctx.patch_engine
+                        .evaluate(&game.id, &hook, &context, default.clone());
 
                 let mut params = context;
                 params.insert("default".into(), default);

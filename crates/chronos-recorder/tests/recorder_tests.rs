@@ -70,7 +70,11 @@ async fn records_orders_batches_and_broadcasts() {
 
     let stored = storage.list_events(&rec.id).unwrap();
     assert_eq!(stored.len(), 61);
-    assert!(stored.windows(2).all(|w| w[0].seq < w[1].seq && w[0].ts_us <= w[1].ts_us));
+    assert!(
+        stored
+            .windows(2)
+            .all(|w| w[0].seq < w[1].seq && w[0].ts_us <= w[1].ts_us)
+    );
 
     let notice = live_rx.try_recv().unwrap();
     assert_eq!(notice.recording_id, rec.id);

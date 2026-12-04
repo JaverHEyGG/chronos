@@ -1,4 +1,4 @@
-﻿use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::time::Duration;
 
@@ -45,10 +45,9 @@ pub struct ChronosClient {
 impl ChronosClient {
     pub fn connect(addr: impl ToSocketAddrs, hello: HelloConfig) -> Result<Self> {
         let addr_list: Vec<_> = addr.to_socket_addrs()?.collect();
-        let first = addr_list
-            .first()
-            .copied()
-            .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "empty address"))?;
+        let first = addr_list.first().copied().ok_or_else(|| {
+            std::io::Error::new(std::io::ErrorKind::InvalidInput, "empty address")
+        })?;
         let stream = TcpStream::connect_timeout(&first, Duration::from_secs(2))?;
         stream.set_nodelay(true)?;
         stream.set_read_timeout(Some(DEFAULT_DECIDE_TIMEOUT))?;

@@ -12,6 +12,7 @@ chronos-timeline = { path = "../chronos-timeline" }
 chronos-inspector = { path = "../chronos-inspector" }
 chronos-patch = { path = "../chronos-patch" }
 chronos-replay = { path = "../chronos-replay" }
+chronos-plugin = { path = "../chronos-plugin" }
 chronos-adapter = { path = "../chronos-adapter" }
 keyhold = { path = "../keyhold" }
 tokio.workspace = true

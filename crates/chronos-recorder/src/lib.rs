@@ -1,4 +1,4 @@
-﻿use std::sync::Arc;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
@@ -72,9 +72,7 @@ impl Recorder {
         meta: RecordingMeta,
         live_tx: broadcast::Sender<LiveEventNotice>,
     ) -> Result<RecordingHandle> {
-        let recording_id = meta
-            .id
-            .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+        let recording_id = meta.id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
         let rec = Recording {
             id: recording_id.clone(),
             name: meta.name,
@@ -217,7 +215,10 @@ impl RecordingHandle {
     async fn terminate(&self, status: RecordingStatus) -> Result<Recording> {
         let (ack_tx, ack_rx) = oneshot::channel();
         self.tx
-            .send(RecorderMsg::Finish { status, ack: ack_tx })
+            .send(RecorderMsg::Finish {
+                status,
+                ack: ack_tx,
+            })
             .map_err(|_| RecorderError::Closed)?;
         ack_rx.await.map_err(|_| RecorderError::Closed)?
     }
@@ -238,10 +239,10 @@ async fn run_writer(
     loop {
         tokio::select! {
             _ = ticker.tick() => {
-                if !events_buf.is_empty() || !snaps_buf.is_empty() {
-                    if let Err(e) = flush_batch(&storage, &recording_id, &mut events_buf, &mut snaps_buf, total_events, &inputs).await {
-                        tracing::error!("recorder periodic flush failed: {e}");
-                    }
+                if (!events_buf.is_empty() || !snaps_buf.is_empty())
+                    && let Err(e) = flush_batch(&storage, &recording_id, &mut events_buf, &mut snaps_buf, total_events, &inputs).await
+                {
+                    tracing::error!("recorder periodic flush failed: {e}");
                 }
             }
             msg = rx.recv() => {
@@ -249,10 +250,10 @@ async fn run_writer(
                     Some(RecorderMsg::Event(ev)) => {
                         total_events = total_events.max(ev.seq);
                         events_buf.push(ev);
-                        if events_buf.len() >= BATCH_SIZE {
-                            if let Err(e) = flush_batch(&storage, &recording_id, &mut events_buf, &mut snaps_buf, total_events, &inputs).await {
-                                tracing::error!("recorder batch flush failed: {e}");
-                            }
+                        if events_buf.len() >= BATCH_SIZE
+                            && let Err(e) = flush_batch(&storage, &recording_id, &mut events_buf, &mut snaps_buf, total_events, &inputs).await
+                        {
+                            tracing::error!("recorder batch flush failed: {e}");
                         }
                     }
                     Some(RecorderMsg::Snapshot(snap)) => {

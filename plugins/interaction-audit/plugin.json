@@ -1,0 +1,10 @@
+{
+  "id": "interaction-audit",
+  "name": "Interaction Audit",
+  "version": "0.1.0",
+  "api_version": 1,
+  "description": "Audits recordings for denied interactions, applied behavior patches, and incomplete checks.",
+  "entry": "plugin.wasm",
+  "sha256": "",
+  "permissions": []
+}

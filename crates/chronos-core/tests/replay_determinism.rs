@@ -1,7 +1,5 @@
 use chronos_core::{Engine, EngineConfig};
-use chronos_protocol::{
-    ConditionOp, PatchAction, PatchCondition, PatchRule, PatchTarget,
-};
+use chronos_protocol::{ConditionOp, PatchAction, PatchCondition, PatchRule, PatchTarget};
 use chronos_replay::PatchSetOption;
 use serde_json::json;
 
@@ -9,7 +7,10 @@ use serde_json::json;
 async fn replay_determinism_baseline_and_patched_divergence() {
     let engine = Engine::start(EngineConfig::default()).await.unwrap();
 
-    let s = engine.demo_start(7, true, Some("Source".into())).await.unwrap();
+    let s = engine
+        .demo_start(7, true, Some("Source".into()))
+        .await
+        .unwrap();
     let src_id = s.recording_id.unwrap();
     engine.demo_step("go hall").await.unwrap();
     engine.demo_step("go vault").await.unwrap();

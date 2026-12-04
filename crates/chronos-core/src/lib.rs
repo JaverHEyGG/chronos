@@ -1,9 +1,12 @@
-﻿use std::path::PathBuf;
+use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
 
 use chronos_adapter::{AdapterServerContext, AdapterServerHandle, start_tcp_server};
 use chronos_inspector::{BehaviorGraph, StateChange, build_graph, diff};
-use chronos_patch::{HookRegistry, PatchEngine, export_patches_json, parse_patch_file, validate_patch};
+use chronos_patch::{
+    HookRegistry, PatchEngine, export_patches_json, parse_patch_file, validate_patch,
+};
+use chronos_plugin::{DiscoveredPlugin, PluginError, PluginHost, PluginRunReport};
 use chronos_protocol::{
     Event, HookSpec, PatchRule, Recording, RecordingBundle, RecordingId, Snapshot, StoredAnnotation,
 };
@@ -13,7 +16,9 @@ use chronos_replay::{
     ReplayState, StartReplayRequest,
 };
 use chronos_storage::{Storage, StorageError};
-use chronos_timeline::{EventFilter, RelatedEvents, TimelineError, TimelinePage, query_events, related};
+use chronos_timeline::{
+    EventFilter, RelatedEvents, TimelineError, TimelinePage, query_events, related,
+};
 use keyhold::{Game as KeyholdGame, NullInstrumentation};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -34,6 +39,8 @@ pub enum EngineError {
     Replay(#[from] ReplayError),
     #[error("patch error: {0}")]
     Patch(#[from] chronos_patch::PatchError),
+    #[error("plugin error: {0}")]
+    Plugin(#[from] PluginError),
     #[error("validation error: {0}")]
     Validation(String),
     #[error("no active demo session")]
@@ -102,6 +109,7 @@ pub struct Engine {
     patch_engine: PatchEngine,
     hook_registry: HookRegistry,
     replay_manager: ReplayManager,
+    plugin_host: Mutex<PluginHost>,
     live_tx: broadcast::Sender<LiveEventNotice>,
     replay_tx: broadcast::Sender<ReplayState>,
     demo: Mutex<Option<ActiveDemo>>,
@@ -112,10 +120,7 @@ pub struct Engine {
 impl Engine {
     pub async fn start(config: EngineConfig) -> Result<Arc<Self>> {
         let (storage, db_path_label) = match &config.db_path {
-            Some(path) => (
-                Storage::open(path)?,
-                path.to_string_lossy().to_string(),
-            ),
+            Some(path) => (Storage::open(path)?, path.to_string_lossy().to_string()),
             None => (Storage::open_in_memory()?, ":memory:".to_string()),
         };
 
@@ -132,6 +137,7 @@ impl Engine {
             live_tx.clone(),
             replay_tx.clone(),
         );
+        let plugin_host = PluginHost::new(config.plugin_paths)?;
 
         let (adapter_handle, adapter_status) = if config.adapter_addr.trim().is_empty() {
             (None, (String::new(), false, None))
@@ -149,7 +155,10 @@ impl Engine {
                 }
                 Err(e) => {
                     tracing::warn!("adapter TCP bind failed on {}: {e}", config.adapter_addr);
-                    (None, (config.adapter_addr.clone(), false, Some(e.to_string())))
+                    (
+                        None,
+                        (config.adapter_addr.clone(), false, Some(e.to_string())),
+                    )
                 }
             }
         };
@@ -160,6 +169,7 @@ impl Engine {
             patch_engine,
             hook_registry,
             replay_manager,
+            plugin_host: Mutex::new(plugin_host),
             live_tx,
             replay_tx,
             demo: Mutex::new(None),
@@ -270,11 +280,7 @@ impl Engine {
         };
         let recording_id = handle.as_ref().map(|h| h.recording_id().to_string());
 
-        *self.demo.lock().await = Some(ActiveDemo {
-            seed,
-            game,
-            handle,
-        });
+        *self.demo.lock().await = Some(ActiveDemo { seed, game, handle });
 
         Ok(DemoSessionInfo {
             active: true,
@@ -536,5 +542,36 @@ impl Engine {
             .replay_manager
             .reexecute_immediate(recording_id, patch_set)
             .await?)
+    }
+
+    // --- Plugins ---
+
+    pub async fn list_plugins(&self) -> Vec<DiscoveredPlugin> {
+        self.plugin_host.lock().await.list()
+    }
+
+    pub async fn reload_plugins(&self) -> Vec<DiscoveredPlugin> {
+        self.plugin_host.lock().await.reload()
+    }
+
+    pub async fn run_plugin(&self, plugin_id: &str, recording_id: &str) -> Result<PluginRunReport> {
+        let events = self.storage.list_events(recording_id)?;
+        let report = self.plugin_host.lock().await.run_loaded(plugin_id, &events);
+        if report.ok {
+            let stored: Vec<StoredAnnotation> = report
+                .annotations
+                .iter()
+                .map(|a| StoredAnnotation {
+                    recording_id: recording_id.to_string(),
+                    seq: a.seq,
+                    plugin_id: plugin_id.to_string(),
+                    severity: a.severity,
+                    message: a.message.clone(),
+                })
+                .collect();
+            self.storage
+                .replace_annotations(recording_id, plugin_id, &stored)?;
+        }
+        Ok(report)
     }
 }

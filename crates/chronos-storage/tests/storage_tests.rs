@@ -1,6 +1,6 @@
 use chronos_protocol::{
-    AnnotationSeverity, Event, EventKind, PatchAction, PatchCondition, PatchRule, PatchTarget,
-    Recording, RecordingStatus, Snapshot, StoredAnnotation, ConditionOp,
+    AnnotationSeverity, ConditionOp, Event, EventKind, PatchAction, PatchCondition, PatchRule,
+    PatchTarget, Recording, RecordingStatus, Snapshot, StoredAnnotation,
 };
 use chronos_storage::{CURRENT_SCHEMA_VERSION, Storage};
 use serde_json::{Map, Value, json};
@@ -54,7 +54,13 @@ fn migrations_and_recording_crud() {
         state: json!({"room": "vault"}),
     };
     storage
-        .insert_events_and_snapshots("rec-1", &[ev.clone()], &[snap.clone()], Some(1), Some(&["open vault_chest".into()]))
+        .insert_events_and_snapshots(
+            "rec-1",
+            std::slice::from_ref(&ev),
+            std::slice::from_ref(&snap),
+            Some(1),
+            Some(&["open vault_chest".into()]),
+        )
         .unwrap();
 
     storage
@@ -91,7 +97,9 @@ fn migrations_and_recording_crud() {
 #[test]
 fn patch_and_annotation_crud() {
     let storage = Storage::open_in_memory().unwrap();
-    storage.create_recording(&sample_recording("rec-a")).unwrap();
+    storage
+        .create_recording(&sample_recording("rec-a"))
+        .unwrap();
 
     let patch = PatchRule {
         id: "p1".into(),
@@ -127,7 +135,7 @@ fn patch_and_annotation_crud() {
         message: "Denied access".into(),
     };
     storage
-        .replace_annotations("rec-a", "interaction-audit", &[ann.clone()])
+        .replace_annotations("rec-a", "interaction-audit", std::slice::from_ref(&ann))
         .unwrap();
     assert_eq!(storage.list_annotations("rec-a").unwrap(), vec![ann]);
 }
