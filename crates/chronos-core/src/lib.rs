@@ -1,6 +1,7 @@
 ﻿use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
 
+use chronos_adapter::{AdapterServerContext, AdapterServerHandle, start_tcp_server};
 use chronos_inspector::{BehaviorGraph, StateChange, build_graph, diff};
 use chronos_patch::{HookRegistry, PatchEngine, export_patches_json, parse_patch_file, validate_patch};
 use chronos_protocol::{
@@ -54,7 +55,7 @@ impl Default for EngineConfig {
     fn default() -> Self {
         Self {
             db_path: None,
-            adapter_addr: DEFAULT_ADAPTER_ADDR.into(),
+            adapter_addr: "127.0.0.1:0".into(),
             plugin_paths: Vec::new(),
         }
     }
@@ -104,6 +105,7 @@ pub struct Engine {
     live_tx: broadcast::Sender<LiveEventNotice>,
     replay_tx: broadcast::Sender<ReplayState>,
     demo: Mutex<Option<ActiveDemo>>,
+    adapter_handle: Mutex<Option<AdapterServerHandle>>,
     adapter_status: RwLock<(String, bool, Option<String>)>,
 }
 
@@ -131,6 +133,27 @@ impl Engine {
             replay_tx.clone(),
         );
 
+        let (adapter_handle, adapter_status) = if config.adapter_addr.trim().is_empty() {
+            (None, (String::new(), false, None))
+        } else {
+            let ctx = AdapterServerContext {
+                storage: storage.clone(),
+                patch_engine: patch_engine.clone(),
+                hook_registry: hook_registry.clone(),
+                live_tx: live_tx.clone(),
+            };
+            match start_tcp_server(&config.adapter_addr, ctx).await {
+                Ok(h) => {
+                    let addr = h.local_addr.to_string();
+                    (Some(h), (addr, true, None))
+                }
+                Err(e) => {
+                    tracing::warn!("adapter TCP bind failed on {}: {e}", config.adapter_addr);
+                    (None, (config.adapter_addr.clone(), false, Some(e.to_string())))
+                }
+            }
+        };
+
         let engine = Arc::new(Self {
             storage,
             db_path_label,
@@ -140,7 +163,8 @@ impl Engine {
             live_tx,
             replay_tx,
             demo: Mutex::new(None),
-            adapter_status: RwLock::new((config.adapter_addr, false, None)),
+            adapter_handle: Mutex::new(adapter_handle),
+            adapter_status: RwLock::new(adapter_status),
         });
 
         Ok(engine)
@@ -176,6 +200,13 @@ impl Engine {
             .read()
             .expect("adapter status lock")
             .clone();
+        let remote_sessions = self
+            .adapter_handle
+            .lock()
+            .await
+            .as_ref()
+            .map(|h| h.active_sessions())
+            .unwrap_or(0);
         let active_recording_id = self
             .demo
             .lock()
@@ -188,8 +219,16 @@ impl Engine {
             adapter_addr: addr,
             adapter_bound: bound,
             adapter_error: err,
-            live_sessions: usize::from(active_recording_id.is_some()),
+            live_sessions: remote_sessions + usize::from(active_recording_id.is_some()),
             active_recording_id,
+        }
+    }
+
+    pub async fn shutdown(&self) {
+        self.replay_manager.stop().await;
+        let _ = self.demo_end().await;
+        if let Some(mut handle) = self.adapter_handle.lock().await.take() {
+            handle.shutdown();
         }
     }
 
