@@ -7,7 +7,8 @@ use chronos_core::{
 use chronos_inspector::{BehaviorGraph, StateChange};
 use chronos_plugin::{DiscoveredPlugin, PluginRunReport};
 use chronos_protocol::{
-    Event, HookSpec, PatchRule, Recording, RecordingBundle, RecordingId, Snapshot, StoredAnnotation,
+    Event, HookSpec, PatchApplicationRecord, PatchRule, Recording, RecordingBundle, RecordingId,
+    Snapshot, StoredAnnotation,
 };
 use chronos_replay::{PatchSetOption, ReplayMode, ReplayState};
 use chronos_timeline::{EventFilter, RelatedEvents, TimelinePage};
@@ -276,6 +277,17 @@ fn patches_export_file(state: State<'_, AppState>, path: String) -> Result<(), S
 }
 
 #[tauri::command]
+fn patch_applications(
+    state: State<'_, AppState>,
+    limit: Option<usize>,
+) -> Result<Vec<PatchApplicationRecord>, String> {
+    state
+        .engine
+        .list_patch_applications(limit.unwrap_or(200))
+        .map_err(map_err)
+}
+
+#[tauri::command]
 async fn plugins_list(state: State<'_, AppState>) -> Result<Vec<DiscoveredPlugin>, String> {
     Ok(state.engine.list_plugins().await)
 }
@@ -415,6 +427,7 @@ pub fn run() {
             patch_delete,
             patches_import_file,
             patches_export_file,
+            patch_applications,
             plugins_list,
             plugins_reload,
             plugin_run,

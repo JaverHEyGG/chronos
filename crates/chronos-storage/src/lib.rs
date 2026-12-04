@@ -5,8 +5,8 @@ use std::sync::{Arc, Mutex};
 
 use chrono::Utc;
 use chronos_protocol::{
-    AnnotationSeverity, Event, EventKind, PatchRule, Recording, RecordingBundle, RecordingId,
-    RecordingStatus, Snapshot, StoredAnnotation,
+    AnnotationSeverity, Event, EventKind, PatchApplicationRecord, PatchRule, Recording,
+    RecordingBundle, RecordingId, RecordingStatus, Snapshot, StoredAnnotation,
 };
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde_json::{Map, Value};
@@ -414,6 +414,51 @@ impl Storage {
                 return Err(StorageError::NotFound(format!("patch {id}")));
             }
             Ok(())
+        })
+    }
+
+    pub fn list_patch_applications(&self, limit: usize) -> Result<Vec<PatchApplicationRecord>> {
+        self.with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                r#"SELECT e.recording_id, r.name, e.seq, e.ts_us, e.params
+                   FROM events e
+                   JOIN recordings r ON r.id = e.recording_id
+                   WHERE e.kind = 'patch_applied'
+                   ORDER BY r.created_at DESC, e.seq DESC
+                   LIMIT ?1"#,
+            )?;
+            let rows = stmt.query_map(params![limit as i64], |r| {
+                let params_str: String = r.get(4)?;
+                let map: Map<String, Value> = serde_json::from_str(&params_str).unwrap_or_default();
+                Ok(PatchApplicationRecord {
+                    recording_id: r.get(0)?,
+                    recording_name: r.get(1)?,
+                    seq: r.get::<_, i64>(2)? as u64,
+                    ts_us: r.get::<_, i64>(3)? as u64,
+                    patch_id: map
+                        .get("patch_id")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string(),
+                    patch_name: map
+                        .get("patch_name")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string(),
+                    hook: map
+                        .get("hook")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string(),
+                    before: map.get("before").cloned().unwrap_or(Value::Null),
+                    after: map.get("after").cloned().unwrap_or(Value::Null),
+                })
+            })?;
+            let mut out = Vec::new();
+            for row in rows {
+                out.push(row?);
+            }
+            Ok(out)
         })
     }
 

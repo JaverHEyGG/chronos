@@ -6,6 +6,7 @@ import {
   Download,
   Gamepad2,
   Info,
+  Pencil,
   Puzzle,
   RefreshCw,
   Trash2,
@@ -14,7 +15,9 @@ import {
 } from "lucide-react";
 import type {
   EngineStatus,
+  Event,
   LiveEventNotice,
+  PatchRule,
   Recording,
   ReplayState,
 } from "./api/types";
@@ -55,6 +58,11 @@ export function App() {
   const [status, setStatus] = useState<EngineStatus | null>(null);
   const [replayState, setReplayState] = useState<ReplayState>(INITIAL_REPLAY);
   const [refreshToken, setRefreshToken] = useState(0);
+  const [pendingPatchDraft, setPendingPatchDraft] = useState<PatchRule | null>(
+    null,
+  );
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameText, setRenameText] = useState("");
   const throttleTimer = useRef<number | null>(null);
 
   const loadRecordings = useCallback(async () => {
@@ -138,6 +146,40 @@ export function App() {
     await loadRecordings();
   }
 
+  async function commitRename(id: string) {
+    const trimmed = renameText.trim();
+    setRenamingId(null);
+    if (!trimmed) return;
+    await api.renameRecording(id, trimmed);
+    await loadRecordings();
+  }
+
+  function handleCreatePatchFromDecision(ev: Event) {
+    const conditions = Object.entries(ev.params ?? {})
+      .filter(([k, v]) => k !== "default" && v !== null && typeof v !== "object")
+      .slice(0, 2)
+      .map(([path, value]) => ({ path, op: "eq" as const, value }));
+
+    const nextValue =
+      typeof ev.result === "boolean"
+        ? !ev.result
+        : typeof ev.result === "number"
+          ? ev.result
+          : true;
+
+    setPendingPatchDraft({
+      id: "",
+      name: `Override ${ev.name}`,
+      description: `Created from event #${ev.seq}`,
+      enabled: true,
+      priority: 10,
+      target: { game: ev.source || "keyhold", hook: ev.name },
+      conditions,
+      action: { type: "override", value: nextValue },
+    });
+    setSection("patches");
+  }
+
   function startResize(e: React.MouseEvent) {
     e.preventDefault();
     const startX = e.clientX;
@@ -180,11 +222,29 @@ export function App() {
             onClick={() => openRecording(r.id)}
           >
             <div className="rec-item-top">
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0, flex: 1 }}>
                 <span className={`status-dot ${statusDotClass(r)}`} />
-                <span className="rec-item-name" title={r.name}>
-                  {r.name}
-                </span>
+                {renamingId === r.id ? (
+                  <input
+                    autoFocus
+                    value={renameText}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => setRenameText(e.target.value)}
+                    onBlur={() => commitRename(r.id).catch(console.error)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        commitRename(r.id).catch(console.error);
+                      } else if (e.key === "Escape") {
+                        setRenamingId(null);
+                      }
+                    }}
+                    style={{ width: "100%", padding: "1px 4px", fontSize: 12 }}
+                  />
+                ) : (
+                  <span className="rec-item-name" title={r.name}>
+                    {r.name}
+                  </span>
+                )}
               </span>
               <span className="mono" style={{ fontSize: 11, color: "var(--muted)" }}>
                 {r.event_count}
@@ -193,6 +253,16 @@ export function App() {
             <div className="rec-item-meta">
               <span>{r.game_name}</span>
               <span className="panel-actions" onClick={(e) => e.stopPropagation()}>
+                <button
+                  className="icon-btn"
+                  title="Rename recording"
+                  onClick={() => {
+                    setRenamingId(r.id);
+                    setRenameText(r.name);
+                  }}
+                >
+                  <Pencil size={11} />
+                </button>
                 <button
                   className="icon-btn"
                   title="Export recording"
@@ -345,6 +415,7 @@ export function App() {
                     setGraphInteraction(inter);
                     setTab("graph");
                   }}
+                  onCreatePatchFromDecision={handleCreatePatchFromDecision}
                   refreshToken={refreshToken}
                 />
               ) : tab === "graph" ? (
@@ -387,8 +458,10 @@ export function App() {
 
           {section === "patches" && (
             <PatchesView
-              recordings={recordings}
+              initialDraft={pendingPatchDraft}
+              onConsumedDraft={() => setPendingPatchDraft(null)}
               onOpenRecording={(id) => openRecording(id, "timeline")}
+              refreshToken={refreshToken}
             />
           )}
 

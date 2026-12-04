@@ -85,6 +85,12 @@ async fn demo_chest_flow_records_denies_patches_and_restores() {
             .any(|e| e.kind == EventKind::PatchApplied && e.name == "patch.applied")
     );
 
+    let apps = engine.list_patch_applications(50).unwrap();
+    assert_eq!(apps.len(), 1);
+    assert_eq!(apps[0].recording_id, rec2_id);
+    assert_eq!(apps[0].patch_id, "open-no-key");
+    assert_eq!(apps[0].hook, "chest.can_open");
+
     // 4. Disable patch -> denied again.
     engine.set_patch_enabled("open-no-key", false).unwrap();
     let _s3 = engine

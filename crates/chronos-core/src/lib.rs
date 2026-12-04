@@ -8,7 +8,8 @@ use chronos_patch::{
 };
 use chronos_plugin::{DiscoveredPlugin, PluginError, PluginHost, PluginRunReport};
 use chronos_protocol::{
-    Event, HookSpec, PatchRule, Recording, RecordingBundle, RecordingId, Snapshot, StoredAnnotation,
+    Event, HookSpec, PatchApplicationRecord, PatchRule, Recording, RecordingBundle, RecordingId,
+    Snapshot, StoredAnnotation,
 };
 use chronos_recorder::{LiveEventNotice, Recorder, RecorderError, RecordingHandle, RecordingMeta};
 use chronos_replay::{
@@ -481,6 +482,10 @@ impl Engine {
     pub fn export_patches(&self) -> Result<String> {
         let rules = self.storage.list_patches()?;
         Ok(export_patches_json(&rules)?)
+    }
+
+    pub fn list_patch_applications(&self, limit: usize) -> Result<Vec<PatchApplicationRecord>> {
+        Ok(self.storage.list_patch_applications(limit)?)
     }
 
     // --- Replay ---

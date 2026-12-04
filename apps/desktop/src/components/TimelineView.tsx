@@ -28,6 +28,7 @@ interface TimelineViewProps {
   selectedSeq: number | null;
   onSelectSeq: (seq: number) => void;
   onOpenInGraph: (interaction?: number) => void;
+  onCreatePatchFromDecision?: (event: Event) => void;
   refreshToken: number;
 }
 
@@ -36,6 +37,7 @@ export function TimelineView({
   selectedSeq,
   onSelectSeq,
   onOpenInGraph,
+  onCreatePatchFromDecision,
   refreshToken,
 }: TimelineViewProps) {
   const [filterText, setFilterText] = useState("");
@@ -293,6 +295,14 @@ export function TimelineView({
                 >
                   Open in Graph
                 </button>
+                {selectedEvent.kind === "decision" && onCreatePatchFromDecision && (
+                  <button
+                    className="primary"
+                    onClick={() => onCreatePatchFromDecision(selectedEvent)}
+                  >
+                    Create Patch
+                  </button>
+                )}
               </div>
             )}
           </div>

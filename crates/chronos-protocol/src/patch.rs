@@ -66,3 +66,16 @@ pub struct Decision {
     #[serde(default)]
     pub applied: Vec<PatchApplication>,
 }
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PatchApplicationRecord {
+    pub recording_id: String,
+    pub recording_name: String,
+    pub seq: u64,
+    pub ts_us: u64,
+    pub patch_id: String,
+    pub patch_name: String,
+    pub hook: String,
+    pub before: Value,
+    pub after: Value,
+}

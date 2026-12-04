@@ -100,6 +100,18 @@ export interface PatchRule {
   action: PatchAction;
 }
 
+export interface PatchApplicationRecord {
+  recording_id: string;
+  recording_name: string;
+  seq: number;
+  ts_us: number;
+  patch_id: string;
+  patch_name: string;
+  hook: string;
+  before: unknown;
+  after: unknown;
+}
+
 export interface EventFilter {
   text?: string;
   kinds?: EventKind[];

@@ -49,11 +49,33 @@ export function PluginsView({
     }
   }
 
+  async function handleRunAllValid() {
+    if (!targetRecording) return;
+    setErr(null);
+    const validPlugins = plugins.filter((p) => p.valid);
+    for (const p of validPlugins) {
+      try {
+        const res = await api.runPlugin(p.id, targetRecording);
+        setReport(res);
+      } catch (e) {
+        setErr(String(e));
+      }
+    }
+    onAnnotationsUpdated();
+  }
+
   return (
     <div className="view-body">
       <div className="toolbar">
         <button onClick={handleReload}>
           <RefreshCw size={13} /> Reload Plugins
+        </button>
+        <button
+          className="primary"
+          disabled={!targetRecording || !plugins.some((p) => p.valid)}
+          onClick={handleRunAllValid}
+        >
+          <Play size={13} /> Run All Valid
         </button>
         <label style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
           <span style={{ color: "var(--muted)" }}>Target recording:</span>

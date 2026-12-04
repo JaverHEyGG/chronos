@@ -5,9 +5,9 @@ import type {
   ConditionOp,
   HookSpec,
   PatchAction,
+  PatchApplicationRecord,
   PatchCondition,
   PatchRule,
-  Recording,
 } from "../api/types";
 import { api } from "../api/client";
 
@@ -23,63 +23,51 @@ const OPS: ConditionOp[] = [
   "not_exists",
 ];
 
-interface AppliedRow {
-  recordingId: string;
-  recordingName: string;
-  seq: number;
-  patchName: string;
-  hook: string;
-  before: unknown;
-  after: unknown;
-}
-
 interface PatchesViewProps {
-  recordings: Recording[];
+  initialDraft?: PatchRule | null;
+  onConsumedDraft?: () => void;
   onOpenRecording: (id: string) => void;
+  refreshToken: number;
 }
 
-export function PatchesView({ recordings, onOpenRecording }: PatchesViewProps) {
+export function PatchesView({
+  initialDraft,
+  onConsumedDraft,
+  onOpenRecording,
+  refreshToken,
+}: PatchesViewProps) {
   const [hooks, setHooks] = useState<HookSpec[]>([]);
   const [patches, setPatches] = useState<PatchRule[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState<PatchRule | null>(null);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
-  const [applications, setApplications] = useState<AppliedRow[]>([]);
+  const [applications, setApplications] = useState<PatchApplicationRecord[]>([]);
 
   async function refresh() {
-    const [h, p] = await Promise.all([api.listHooks(), api.listPatches()]);
+    const [h, p, apps] = await Promise.all([
+      api.listHooks(),
+      api.listPatches(),
+      api.listPatchApplications(200),
+    ]);
     setHooks(h);
     setPatches(p);
-    await loadApplications(recordings);
-  }
-
-  async function loadApplications(recs: Recording[]) {
-    const rows: AppliedRow[] = [];
-    for (const r of recs) {
-      try {
-        const page = await api.queryEvents(r.id, { kinds: ["patch_applied"] });
-        for (const ev of page.events) {
-          rows.push({
-            recordingId: r.id,
-            recordingName: r.name,
-            seq: ev.seq,
-            patchName: String(ev.params?.patch_name ?? ""),
-            hook: String(ev.params?.hook ?? ""),
-            before: ev.params?.before,
-            after: ev.params?.after,
-          });
-        }
-      } catch {
-        // Ignore deleted/inaccessible recording
-      }
-    }
-    setApplications(rows);
+    setApplications(apps);
   }
 
   useEffect(() => {
     refresh().catch(console.error);
-  }, [recordings]);
+  }, [refreshToken]);
+
+  useEffect(() => {
+    if (initialDraft) {
+      setSelectedId(null);
+      setDraft(structuredClone(initialDraft));
+      setValidationErrors([]);
+      setStatusMsg(null);
+      onConsumedDraft?.();
+    }
+  }, [initialDraft, onConsumedDraft]);
 
   function startNewPatch() {
     const defaultHook = hooks[0];
@@ -245,7 +233,7 @@ export function PatchesView({ recordings, onOpenRecording }: PatchesViewProps) {
               <tbody>
                 {patches.map((p) => {
                   const hits = applications.filter(
-                    (a) => a.patchName === p.name,
+                    (a) => a.patch_id === p.id || a.patch_name === p.name,
                   ).length;
                   return (
                     <tr
@@ -303,13 +291,13 @@ export function PatchesView({ recordings, onOpenRecording }: PatchesViewProps) {
               <tbody>
                 {applications.map((a, idx) => (
                   <tr
-                    key={`${a.recordingId}-${a.seq}-${idx}`}
+                    key={`${a.recording_id}-${a.seq}-${idx}`}
                     style={{ cursor: "pointer" }}
-                    onClick={() => onOpenRecording(a.recordingId)}
+                    onClick={() => onOpenRecording(a.recording_id)}
                   >
-                    <td>{a.recordingName}</td>
+                    <td>{a.recording_name}</td>
                     <td className="mono">#{a.seq}</td>
-                    <td>{a.patchName}</td>
+                    <td>{a.patch_name}</td>
                     <td className="mono">{a.hook}</td>
                     <td className="mono">
                       {JSON.stringify(a.before)} → {JSON.stringify(a.after)}

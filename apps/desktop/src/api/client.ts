@@ -8,6 +8,7 @@ import type {
   Event,
   EventFilter,
   HookSpec,
+  PatchApplicationRecord,
   PatchRule,
   PatchSetOption,
   PluginRunReport,
@@ -95,6 +96,8 @@ export const api = {
     invoke<PatchRule[]>("patches_import_file", { path }),
   exportPatchesFile: (path: string) =>
     invoke<void>("patches_export_file", { path }),
+  listPatchApplications: (limit = 200) =>
+    invoke<PatchApplicationRecord[]>("patch_applications", { limit }),
 
   listPlugins: () => invoke<DiscoveredPlugin[]>("plugins_list"),
   reloadPlugins: () => invoke<DiscoveredPlugin[]>("plugins_reload"),
