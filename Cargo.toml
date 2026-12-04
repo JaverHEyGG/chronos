@@ -14,6 +14,7 @@ members = [
     "crates/chronos-core",
     "crates/keyhold",
     "crates/chronos-cli",
+    "apps/desktop/src-tauri",
 ]
 exclude = [
     "plugins/interaction-audit",

@@ -1,0 +1,27 @@
+[package]
+name = "chronos-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "chronos_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+chronos-core = { path = "../../../crates/chronos-core" }
+chronos-protocol = { path = "../../../crates/chronos-protocol" }
+chronos-timeline = { path = "../../../crates/chronos-timeline" }
+chronos-inspector = { path = "../../../crates/chronos-inspector" }
+chronos-replay = { path = "../../../crates/chronos-replay" }
+chronos-plugin = { path = "../../../crates/chronos-plugin" }
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

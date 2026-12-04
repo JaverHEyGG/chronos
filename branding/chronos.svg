@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <rect x="32" y="32" width="960" height="960" rx="140" fill="#1e1f22" stroke="#393b40" stroke-width="24"/>
+  <!-- Top hourglass triangle -->
+  <polygon points="272,216 752,216 512,480" fill="#d4d6da"/>
+  <!-- Bottom hourglass triangle -->
+  <polygon points="512,544 752,808 272,808" fill="#8b8f96"/>
+  <!-- Timeline tick bar -->
+  <rect x="184" y="494" width="656" height="36" rx="6" fill="#4f8fd6"/>
+  <!-- Timeline ticks -->
+  <rect x="260" y="470" width="20" height="84" rx="4" fill="#4f8fd6"/>
+  <rect x="380" y="478" width="16" height="68" rx="4" fill="#4f8fd6"/>
+  <rect x="502" y="462" width="20" height="100" rx="4" fill="#d4d6da"/>
+  <rect x="628" y="478" width="16" height="68" rx="4" fill="#4f8fd6"/>
+  <rect x="744" y="470" width="20" height="84" rx="4" fill="#4f8fd6"/>
+</svg>
